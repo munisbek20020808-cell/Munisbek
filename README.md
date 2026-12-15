@@ -1,5 +1,7 @@
 # SMM Arena — jonli viktorina (50+ o'yinchi)
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/munisbek20020808-cell/Munisbek)
+
 O'quvchilar telefondan **akkauntsiz** kiradi: havolani ochadi yoki QR kodni skanerlaydi, ismini yozadi.
 Katta ekranda savol, javoblar diagrammasi va har savoldan keyin o'zgaradigan reyting chiqadi.
 
