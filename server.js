@@ -142,7 +142,8 @@ function reveal() {
   clearTimeout(G.timer);
   const q = QUESTIONS[G.qi];
   const before = ranked();
-  before.forEach((p, i) => (p.prevRank = i + 1));
+  // 1-savoldan oldin hamma 0 ballda — o'rin o'zgarishi ko'rsatilmaydi
+  before.forEach((p, i) => (p.prevRank = G.qi === 0 ? 0 : i + 1));
   for (const p of G.players.values()) {
     const a = G.answers.get(p.id);
     if (a && a.c === q.a) {

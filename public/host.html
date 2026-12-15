@@ -92,31 +92,29 @@ function render(){
   if(S.ph==="rev"){
     var mx=Math.max.apply(null,[1].concat(S.counts));
     main.className="";
-    main.innerHTML='<div class="qhead"><span class="pill">Savol '+(S.qi+1)+' / '+S.n+'</span><span class="pill">'+S.counts[S.a]+' / '+S.answered+' to\'g\'ri javob berdi</span></div>'+
+    main.innerHTML='<div class="qhead"><span class="pill">Savol '+(S.qi+1)+' / '+S.n+'</span><span class="pill">'+S.counts[S.a]+' / '+S.answered+' to\'g\'ri javob berdi</span><button class="btn" id="nx" type="button">'+(S.qi>=S.n-1?'Natijalar →':'Reyting →')+'</button></div>'+
       '<h2 class="qtext" style="font-size:clamp(22px,3vw,36px);padding:4px 0">'+esc(q.q)+'</h2>'+
       '<div class="bars" style="grid-template-columns:repeat('+q.o.length+',minmax(0,1fr))">'+S.counts.map(function(c,i){return '<div class="bar '+(i===S.a?"":"dim")+'"><b>'+c+'</b><i class="'+K[i]+'" style="height:0%" data-h="'+(c/mx*100)+'"></i></div>'}).join("")+'</div>'+
       '<div class="grid4" style="flex:0">'+q.o.map(function(o,i){return '<div class="tile '+K[i]+' '+(i===S.a?"":"dim")+'" style="min-height:64px"><span class="k">'+(i===S.a?"✓":K[i])+'</span>'+esc(o)+'</div>'}).join("")+'</div>'+
-      '<div class="fact"><b>Bilasizmi?</b> '+esc(S.f)+'</div><div class="ctrl"><button class="btn" id="nx" type="button">Reyting →</button></div>';
+      '<div class="fact"><b>Bilasizmi?</b> '+esc(S.f)+'</div>';
     requestAnimationFrame(function(){requestAnimationFrame(function(){Array.prototype.forEach.call(document.querySelectorAll(".bar i"),function(e){e.style.height=e.getAttribute("data-h")+"%"})})});
     $("#nx").onclick=function(){cmd("host:next")};return;
   }
   if(S.ph==="board"){
     var r=S.board.slice(0,10);
     main.className="";
-    main.innerHTML='<div class="qhead"><h2 style="font-size:clamp(26px,4vw,44px)">Reyting</h2><span class="pill">'+(S.qi+1)+' / '+S.n+' savoldan keyin</span></div>'+
-      '<div class="board">'+(r.length?r.map(function(p,i){var mv=p.move>0?'<span class="up">▲'+p.move+'</span>':p.move<0?'<span class="down">▼'+(-p.move)+'</span>':'<span class="gain">—</span>';
+    main.innerHTML='<div class="qhead"><h2 style="font-size:clamp(26px,4vw,44px)">Reyting</h2><span class="pill">'+(S.qi+1)+' / '+S.n+' savoldan keyin</span><button class="btn" id="nx" type="button">Keyingi savol →</button></div>'+
+      '<div class="board compact">'+(r.length?r.map(function(p,i){var mv=p.move>0?'<span class="up">▲'+p.move+'</span>':p.move<0?'<span class="down">▼'+(-p.move)+'</span>':'<span class="gain">—</span>';
         return '<div class="row" style="animation-delay:'+(i*60)+'ms"><span class="rk">'+(i+1)+'</span><span class="nm">'+esc(p.name)+(p.streak>=3?' <span class="gain">· '+p.streak+' ta ketma-ket</span>':'')+'</span><span class="gain">+'+p.gain+'</span><span>'+p.score+' '+mv+'</span></div>'}).join(""):'<p class="note">O\'yinchilar yo\'q</p>')+'</div>'+
-      (r[0]?'<p class="big" style="font-size:clamp(18px,2.4vw,26px);text-align:center">'+esc(r[0].name)+' — birinchi o\'rinda! Malades!</p>':'')+
-      '<div class="ctrl"><button class="btn" id="nx" type="button">Keyingi savol →</button></div>';
+      (r[0]?'<p class="big" style="font-size:clamp(18px,2.4vw,26px);text-align:center">'+esc(r[0].name)+' — birinchi o\'rinda! Malades!</p>':'');
     $("#nx").onclick=function(){cmd("host:next")};return;
   }
   if(S.ph==="end"){
     var b=S.board,pod=[1,0,2],h=[210,150,110],c=["var(--hot)","var(--b)","var(--d)"];
     main.className="";
-    main.innerHTML='<h1 style="font-size:clamp(32px,5vw,60px);text-align:center">G\'oliblar!</h1>'+
+    main.innerHTML='<div class="qhead"><span></span><h1 style="font-size:clamp(32px,5vw,60px)">G\'oliblar!</h1><button class="ghost" id="again" type="button">Qaytadan o\'ynash</button></div>'+
       '<div class="podium">'+pod.map(function(k){return b[k]?'<div class="pod"><div class="nm">'+esc(b[k].name)+'</div><div class="gain">'+b[k].score+' ball</div><div class="blk" style="height:'+h[k]+'px;background:'+c[k]+'">'+(k+1)+'</div></div>':'<div></div>'}).join("")+'</div>'+
-      '<div class="board">'+b.slice(3,15).map(function(p,i){return '<div class="row"><span class="rk">'+(i+4)+'</span><span class="nm">'+esc(p.name)+'</span><span class="gain"></span><span>'+p.score+'</span></div>'}).join("")+'</div>'+
-      '<div class="ctrl"><button class="btn" id="again" type="button">Qaytadan o\'ynash</button></div>';
+      '<div class="board compact">'+b.slice(3,15).map(function(p,i){return '<div class="row"><span class="rk">'+(i+4)+'</span><span class="nm">'+esc(p.name)+'</span><span class="gain"></span><span>'+p.score+'</span></div>'}).join("")+'</div>';
     $("#again").onclick=function(){cmd("host:restart")};
   }
 }
@@ -126,6 +124,11 @@ function tick(){
   if(tm){tm.style.setProperty("--p",left/(S.t*10));tm.querySelector("span").textContent=Math.ceil(left/1000)}
 }
 setInterval(tick,250);
+document.addEventListener("keydown",function(e){
+  if(!authed||!$("#dlg").hidden)return;
+  var t=e.target&&e.target.tagName;if(t==="INPUT"||t==="TEXTAREA")return;
+  if(e.key===" "||e.key==="Enter"||e.key==="ArrowRight"){var b=$("#nx")||$("#go");if(b){e.preventDefault();b.click()}}
+});
 render();
 })();
 </script>
