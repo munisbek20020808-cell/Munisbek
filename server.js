@@ -230,7 +230,12 @@ io.on("connection", (socket) => {
       fn(data || {});
       ack && ack({ ok: true });
     });
-  hostCmd("host:start", () => G.ph === "lobby" && startQuestion(0));
+  hostCmd("host:start", () => {
+    if (G.ph !== "lobby") return;
+    // kutish zalidan chiqib ketganlarni reytingga qo'shmaymiz
+    for (const [id, p] of G.players) if (p.sockets.size === 0) G.players.delete(id);
+    startQuestion(0);
+  });
   hostCmd("host:reveal", () => reveal());
   hostCmd("host:next", () => {
     if (G.ph === "rev") {
