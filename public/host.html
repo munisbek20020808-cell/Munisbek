@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMM Arena — boshqaruv</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+<header><div class="logo">SMM <b>Arena</b></div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+<button class="ghost" id="fin" hidden style="min-height:40px;padding:0 14px">Yakunlash</button>
+<button class="ghost" id="rst" hidden style="min-height:40px;padding:0 14px">↺ Boshidan</button>
+<div class="pill" id="status">Ulanmoqda…</div></div></header>
+<main id="main" class="center"><h2>Yuklanmoqda…</h2></main>
+</div>
+<div id="dlg" hidden><div class="box"><h3 id="dt"></h3><p id="dp"></p><div class="ctrl"><button class="ghost" id="no" type="button">Bekor qilish</button><button class="btn" id="yes" type="button">Ha</button></div></div></div>
+<div class="off" id="off" hidden>Server bilan aloqa uzildi — qayta ulanmoqda…</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function(){
+var K=["A","B","C","D"];
+function $(s){return document.querySelector(s)}
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var main=$("#main"),status=$("#status");
+var pass=null;try{pass=sessionStorage.getItem("smm-host-pass")}catch(e){}
+var authed=false,S=null,deadline=0,lastKey="",authErr="";
+var socket=io({transports:["websocket","polling"],reconnectionDelayMax:3000});
+var joinUrl=location.origin+"/";
+
+function auth(){
+  if(!pass){render();return}
+  socket.emit("host:auth",{password:pass},function(r){
+    if(r&&r.ok){authed=true;try{sessionStorage.setItem("smm-host-pass",pass)}catch(e){}}
+    else{authed=false;pass=null;authErr="Parol noto'g'ri";try{sessionStorage.removeItem("smm-host-pass")}catch(e){};render()}
+  });
+}
+function cmd(n,d){socket.emit(n,d||{},function(){})}
+socket.on("connect",function(){$("#off").hidden=true;auth()});
+socket.on("disconnect",function(){$("#off").hidden=false});
+socket.on("host:state",function(s){
+  S=s;if(s.ph==="q")deadline=Date.now()+s.left;
+  var key=s.ph+":"+s.qi;
+  if(key===lastKey&&(s.ph==="q"||s.ph==="lobby")){partial();return}
+  lastKey=key;render();
+});
+function ask(t,p,yes,fn){$("#dt").textContent=t;$("#dp").textContent=p;$("#yes").textContent=yes;$("#dlg").hidden=false;$("#yes").onclick=function(){$("#dlg").hidden=true;fn()};$("#yes").focus()}
+$("#no").onclick=function(){$("#dlg").hidden=true};
+$("#rst").onclick=function(){ask("Boshidan boshlaysizmi?","Barcha ballar 0 ga tushadi, o'yin kutish zaliga qaytadi. O'quvchilar qayta kirishi shart emas.","Ha, boshidan",function(){cmd("host:restart")})};
+$("#fin").onclick=function(){ask("O'yinni hozir yakunlaysizmi?","Qolgan savollar o'tkazib yuboriladi va g'oliblar ko'rsatiladi.","Ha, yakunlash",function(){cmd("host:finish")})};
+
+function chips(){
+  return S.names.length?S.names.map(function(n){return '<span class="chip">'+esc(n)+'<button type="button" title="Chiqarish" data-n="'+esc(n)+'">×</button></span>'}).join(""):'<span class="note">Hali hech kim qo\'shilmadi…</span>';
+}
+function bindKick(){Array.prototype.forEach.call(document.querySelectorAll(".chip button"),function(b){b.onclick=function(){var n=b.getAttribute("data-n");ask(n+" ni o'yindan chiqarasizmi?","Bu o'yinchi ro'yxatdan o'chadi.","Ha, chiqarish",function(){cmd("host:kick",{name:n})})}})}
+function partial(){
+  status.textContent=S.online+" o'yinchi onlayn";
+  if(S.ph==="lobby"){var c=$("#chips");if(c){c.innerHTML=chips();bindKick()}var g=$("#go");if(g)g.textContent="Boshlash · "+S.online+" o'yinchi"}
+  if(S.ph==="q"){var a=$("#ans");if(a)a.textContent=S.answered+" / "+S.online+" javob"}
+}
+function render(){
+  $("#rst").hidden=!authed||!S||S.ph==="lobby";$("#fin").hidden=!authed||!S||S.ph==="lobby"||S.ph==="end";
+  if(!authed){
+    main.className="center";
+    main.innerHTML='<h1 class="big" style="font-size:clamp(28px,6vw,44px)">Boshqaruvchi</h1><form class="form" id="pf"><input id="pw" type="password" placeholder="Parol" required autocomplete="current-password"><button class="btn" type="submit">Kirish</button>'+(authErr?'<p style="color:var(--a);font-weight:800;margin:0">'+esc(authErr)+'</p>':'')+'</form>';
+    $("#pf").onsubmit=function(e){e.preventDefault();pass=$("#pw").value;authErr="";auth()};return;
+  }
+  if(!S)return;
+  status.textContent=S.online+" o'yinchi onlayn";
+  var q={q:S.q,o:S.o||[]};
+  if(S.ph==="lobby"){
+    main.className="";
+    main.innerHTML='<div class="hero"><div><h1>SMM va marketing bo\'yicha <span>jonli bellashuv</span></h1>'+
+      '<p>15 ta savol. Har savoldan keyin reyting yangilanadi. Tez va to\'g\'ri javob — ko\'proq ball, ketma-ket to\'g\'ri javoblar uchun bonus.</p>'+
+      '<div class="ctrl" style="justify-content:flex-start;margin:14px 0"><button class="btn" id="go" type="button">Boshlash · '+S.online+' o\'yinchi</button><button class="ghost" id="reset" type="button">Ro\'yxatni tozalash</button></div>'+
+      '<div class="chips" id="chips">'+chips()+'</div></div>'+
+      '<div class="join"><img src="/qr.svg" alt="QR kod"><div><div style="font-weight:800">Telefonda oching yoki QR kodni skanerlang:</div><div class="url">'+esc(joinUrl.replace(/^https?:\/\//,""))+'</div><div class="note">Akkaunt kerak emas — faqat ism.</div></div></div></div>';
+    bindKick();
+    $("#go").onclick=function(){cmd("host:start")};
+    $("#reset").onclick=function(){ask("Ro'yxatni tozalaysizmi?","Barcha o'yinchilar chiqariladi, ular qaytadan ism yozib kirishi kerak bo'ladi.","Ha, tozalash",function(){cmd("host:reset")})};
+    return;
+  }
+  if(S.ph==="q"){
+    main.className="";
+    main.innerHTML='<div class="qhead"><span class="pill">Savol '+(S.qi+1)+' / '+S.n+'</span><div class="timer" id="tm" style="--p:100"><span>'+S.t+'</span></div><span class="pill" id="ans">'+S.answered+' / '+S.online+' javob</span></div>'+
+      '<h2 class="qtext">'+esc(q.q)+'</h2><div class="grid4">'+q.o.map(function(o,i){return '<div class="tile '+K[i]+'"><span class="k">'+K[i]+'</span>'+esc(o)+'</div>'}).join("")+'</div>'+
+      '<div class="ctrl" style="justify-content:space-between;align-items:center"><span class="note">Javoblar o\'quvchilarning telefonida belgilanadi.</span><button class="ghost" id="skip" type="button">Javoblarni ko\'rsatish</button></div>';
+    $("#skip").onclick=function(){cmd("host:reveal")};tick();return;
+  }
+  if(S.ph==="rev"){
+    var mx=Math.max.apply(null,[1].concat(S.counts));
+    main.className="";
+    main.innerHTML='<div class="qhead"><span class="pill">Savol '+(S.qi+1)+' / '+S.n+'</span><span class="pill">'+S.counts[S.a]+' / '+S.answered+' to\'g\'ri javob berdi</span></div>'+
+      '<h2 class="qtext" style="font-size:clamp(22px,3vw,36px);padding:4px 0">'+esc(q.q)+'</h2>'+
+      '<div class="bars" style="grid-template-columns:repeat('+q.o.length+',minmax(0,1fr))">'+S.counts.map(function(c,i){return '<div class="bar '+(i===S.a?"":"dim")+'"><b>'+c+'</b><i class="'+K[i]+'" style="height:0%" data-h="'+(c/mx*100)+'"></i></div>'}).join("")+'</div>'+
+      '<div class="grid4" style="flex:0">'+q.o.map(function(o,i){return '<div class="tile '+K[i]+' '+(i===S.a?"":"dim")+'" style="min-height:64px"><span class="k">'+(i===S.a?"✓":K[i])+'</span>'+esc(o)+'</div>'}).join("")+'</div>'+
+      '<div class="fact"><b>Bilasizmi?</b> '+esc(S.f)+'</div><div class="ctrl"><button class="btn" id="nx" type="button">Reyting →</button></div>';
+    requestAnimationFrame(function(){requestAnimationFrame(function(){Array.prototype.forEach.call(document.querySelectorAll(".bar i"),function(e){e.style.height=e.getAttribute("data-h")+"%"})})});
+    $("#nx").onclick=function(){cmd("host:next")};return;
+  }
+  if(S.ph==="board"){
+    var r=S.board.slice(0,10);
+    main.className="";
+    main.innerHTML='<div class="qhead"><h2 style="font-size:clamp(26px,4vw,44px)">Reyting</h2><span class="pill">'+(S.qi+1)+' / '+S.n+' savoldan keyin</span></div>'+
+      '<div class="board">'+(r.length?r.map(function(p,i){var mv=p.move>0?'<span class="up">▲'+p.move+'</span>':p.move<0?'<span class="down">▼'+(-p.move)+'</span>':'<span class="gain">—</span>';
+        return '<div class="row" style="animation-delay:'+(i*60)+'ms"><span class="rk">'+(i+1)+'</span><span class="nm">'+esc(p.name)+(p.streak>=3?' <span class="gain">· '+p.streak+' ta ketma-ket</span>':'')+'</span><span class="gain">+'+p.gain+'</span><span>'+p.score+' '+mv+'</span></div>'}).join(""):'<p class="note">O\'yinchilar yo\'q</p>')+'</div>'+
+      (r[0]?'<p class="big" style="font-size:clamp(18px,2.4vw,26px);text-align:center">'+esc(r[0].name)+' — birinchi o\'rinda! Malades!</p>':'')+
+      '<div class="ctrl"><button class="btn" id="nx" type="button">Keyingi savol →</button></div>';
+    $("#nx").onclick=function(){cmd("host:next")};return;
+  }
+  if(S.ph==="end"){
+    var b=S.board,pod=[1,0,2],h=[210,150,110],c=["var(--hot)","var(--b)","var(--d)"];
+    main.className="";
+    main.innerHTML='<h1 style="font-size:clamp(32px,5vw,60px);text-align:center">G\'oliblar!</h1>'+
+      '<div class="podium">'+pod.map(function(k){return b[k]?'<div class="pod"><div class="nm">'+esc(b[k].name)+'</div><div class="gain">'+b[k].score+' ball</div><div class="blk" style="height:'+h[k]+'px;background:'+c[k]+'">'+(k+1)+'</div></div>':'<div></div>'}).join("")+'</div>'+
+      '<div class="board">'+b.slice(3,15).map(function(p,i){return '<div class="row"><span class="rk">'+(i+4)+'</span><span class="nm">'+esc(p.name)+'</span><span class="gain"></span><span>'+p.score+'</span></div>'}).join("")+'</div>'+
+      '<div class="ctrl"><button class="btn" id="again" type="button">Qaytadan o\'ynash</button></div>';
+    $("#again").onclick=function(){cmd("host:restart")};
+  }
+}
+function tick(){
+  if(!S||S.ph!=="q")return;
+  var left=Math.max(0,deadline-Date.now()),tm=$("#tm");
+  if(tm){tm.style.setProperty("--p",left/(S.t*10));tm.querySelector("span").textContent=Math.ceil(left/1000)}
+}
+setInterval(tick,250);
+render();
+})();
+</script>
+</body>
+</html>

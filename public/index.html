@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMM Arena</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+<header><div class="logo">SMM <b>Arena</b></div><div class="pill" id="status">Ulanmoqda…</div></header>
+<main id="main" class="center"><h2>Yuklanmoqda…</h2></main>
+</div>
+<div class="off" id="off" hidden>Internet uzildi — qayta ulanmoqda…</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function(){
+var K=["A","B","C","D"];
+function $(s){return document.querySelector(s)}
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function lsGet(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var main=$("#main"),status=$("#status");
+var me=lsGet("smm-live-me")||{id:"p"+Math.random().toString(36).slice(2,12)+Date.now().toString(36),name:""};
+lsSet("smm-live-me",me);
+var S=null,deadline=0,sending=false,joinErr="";
+var socket=io({transports:["websocket","polling"],reconnectionDelayMax:3000});
+
+function join(){
+  if(!me.name)return;
+  socket.emit("join",{id:me.id,name:me.name},function(r){
+    if(r&&r.error){joinErr=r.error;me.name="";lsSet("smm-live-me",me);render();return}
+    if(r&&r.name){me.name=r.name;lsSet("smm-live-me",me)}
+  });
+}
+socket.on("connect",function(){$("#off").hidden=true;status.textContent=me.name||"Onlayn";join()});
+socket.on("disconnect",function(){$("#off").hidden=false});
+socket.on("kicked",function(){me.name="";S=null;lsSet("smm-live-me",me);render()});
+socket.on("state",function(s){
+  var same=S&&S.ph===s.ph&&S.qi===s.qi;
+  S=s;
+  if(s.ph==="q")deadline=Date.now()+s.left;
+  if(same&&s.ph==="q"&&$(".pbtns"))return; // tugmalarni qayta chizmaymiz
+  render();
+});
+
+function render(){
+  if(!me.name){
+    main.className="center";
+    main.innerHTML='<h1 class="big" style="font-size:clamp(30px,8vw,48px)">SMM <span style="color:var(--hot)">Arena</span></h1>'+
+      '<p style="color:var(--mute);max-width:36ch">Ismingizni yozing va o\'yinga qo\'shiling. Savollar katta ekranda, javoblar shu yerda.</p>'+
+      '<form class="form" id="jf"><input id="nm" maxlength="20" placeholder="Ismingiz" autocomplete="off" required><button class="btn" type="submit">Qo\'shilish</button>'+
+      (joinErr?'<p style="color:var(--a);font-weight:800;margin:0">'+esc(joinErr)+'</p>':'')+'</form>';
+    $("#jf").onsubmit=function(e){e.preventDefault();var v=$("#nm").value.trim().slice(0,20);if(!v)return;joinErr="";me.name=v;lsSet("smm-live-me",me);join();render()};
+    return;
+  }
+  status.textContent=me.name;
+  if(!S||S.ph==="lobby"){
+    main.className="center";
+    main.innerHTML='<div class="res wait"><div class="big">Siz o\'yindasiz!</div><div style="font-size:20px;font-weight:800">'+esc(me.name)+'</div><div>Katta ekranga qarang — o\'yin tez orada boshlanadi.</div></div>'+
+      '<button class="ghost" id="rn" type="button">Ismni o\'zgartirish</button>';
+    $("#rn").onclick=function(){me.name="";lsSet("smm-live-me",me);render()};
+    return;
+  }
+  if(S.ph==="q"){
+    var left=Math.max(0,deadline-Date.now());
+    if(S.mine!=null){
+      main.className="center";
+      main.innerHTML='<div class="res '+K[S.mine]+'"><div class="big">'+K[S.mine]+'</div><div style="font-size:20px;font-weight:800">Javob qabul qilindi</div><div>Natijani kutamiz…</div></div>';return;
+    }
+    if(left<=0){main.className="center";main.innerHTML='<div class="res wait"><div class="big">Vaqt tugadi</div></div>';return}
+    main.className="";
+    main.innerHTML='<div class="qhead"><span class="pill">'+(S.qi+1)+' / '+S.n+'</span><span class="pill" id="pt">'+Math.ceil(left/1000)+' s</span></div>'+
+      '<div style="font-weight:800;font-size:18px">'+esc(S.q)+'</div>'+
+      '<div class="pbtns">'+S.o.map(function(o,i){return '<button type="button" class="'+K[i]+'" data-i="'+i+'"><span class="k">'+K[i]+'</span>'+esc(o)+'</button>'}).join("")+'</div>';
+    Array.prototype.forEach.call(main.querySelectorAll(".pbtns button"),function(b){
+      b.addEventListener("click",function(){
+        if(sending)return;sending=true;
+        var c=+b.getAttribute("data-i");
+        Array.prototype.forEach.call(main.querySelectorAll(".pbtns button"),function(x){x.disabled=true;if(x!==b)x.style.opacity=".35"});
+        var qi=S.qi,done=false;
+        var t=setTimeout(function(){if(!done){sending=false;render()}},5000);
+        socket.emit("answer",{qi:qi,c:c},function(r){
+          done=true;clearTimeout(t);sending=false;
+          if(r&&r.ok&&S.qi===qi){S.mine=r.c;try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}}
+          else if(r&&r.late){deadline=0}
+          render();
+        });
+      });
+    });
+    return;
+  }
+  if(S.ph==="rev"){
+    main.className="center";
+    main.innerHTML='<div class="res '+(S.ok?"ok":"no")+'"><div class="big">'+(S.ok?"To'g'ri!":S.answered?"Noto'g'ri":"Javob berilmadi")+'</div>'+
+      (S.ok?'<div class="big" style="font-size:32px">+'+S.gain+'</div>':'<div>To\'g\'ri javob: <b>'+K[S.correct]+'</b></div>')+
+      '<div style="font-size:18px;font-weight:800">'+S.rank+'-o\'rindasiz · '+S.score+' ball</div></div>';return;
+  }
+  if(S.ph==="board"){
+    main.className="center";
+    main.innerHTML='<div class="res wait"><div style="font-weight:800">Sizning o\'rningiz</div><div class="big" style="font-size:72px">'+S.rank+'</div><div style="font-size:20px;font-weight:800">'+S.score+' ball · '+S.total+' kishidan</div>'+
+      '<div>'+(S.rank===1?"Birinchi o'rindasiz — malades!":"Oldingizdagi o'yinchidan "+S.gap+" ball ortdasiz. Bo'sh kelmang!")+'</div></div>';return;
+  }
+  if(S.ph==="end"){
+    main.className="center";
+    main.innerHTML='<div class="res '+(S.rank<=3?"ok":"wait")+'"><div>Yakuniy natija</div><div class="big" style="font-size:72px">'+S.rank+'</div><div style="font-size:20px;font-weight:800">'+S.score+' ball · '+S.total+' kishidan</div>'+
+      '<div>G\'olib: '+esc((S.top||[])[0]||"")+'</div></div>';
+  }
+}
+setInterval(function(){
+  if(S&&S.ph==="q"&&S.mine==null){var left=Math.max(0,deadline-Date.now()),pt=$("#pt");if(pt)pt.textContent=Math.ceil(left/1000)+" s";if(left<=0&&$(".pbtns"))render()}
+},250);
+render();
+})();
+</script>
+</body>
+</html>
